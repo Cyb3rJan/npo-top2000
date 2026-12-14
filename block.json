@@ -1,0 +1,20 @@
+{
+	"$schema": "https://schemas.wordpress.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "npo/top2000",
+	"title": "Top 2000 Control Center",
+	"category": "widgets",
+	"icon": "radio",
+	"description": "Donker dashboard met wat NPO Radio 2 nu draait, het programma, de countdown, ranglijstvoortgang, favorieten, zoeken en inzichten.",
+	"textdomain": "npo-top2000",
+	"attributes": {
+		"edition": {
+			"type": "number",
+			"default": 0
+		}
+	},
+	"supports": {
+		"html": false,
+		"multiple": true
+	}
+}
