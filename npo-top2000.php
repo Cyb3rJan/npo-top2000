@@ -3,7 +3,7 @@
  * Plugin Name:       Top 2000 Control Center
  * Plugin URI:        https://cyb3rjan.com
  * Description:       Donker dashboard met wat NPO Radio 2 nu draait, het programma, de countdown, ranglijstvoortgang, favorieten, zoeken en inzichten uit de Top 2000-lijst. Shortcode [top2000], blok en widget.
- * Version:           2.2.2
+ * Version:           2.3.0
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            Svetlana
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NPO_TOP2000_VERSION', '2.2.2' );
+define( 'NPO_TOP2000_VERSION', '2.3.0' );
 define( 'NPO_TOP2000_FILE', __FILE__ );
 define( 'NPO_TOP2000_DIR', plugin_dir_path( __FILE__ ) );
 define( 'NPO_TOP2000_URL', plugin_dir_url( __FILE__ ) );
@@ -42,6 +42,7 @@ function npo_top2000_defaults(): array {
 		'countdown' => '12-25',
 		'recent'    => 4,
 		'next'      => 5,
+		'ticker'    => 1,
 		'jaar'      => 0,
 	);
 }
@@ -277,6 +278,7 @@ function npo_top2000_sanitize_settings( $input ): array {
 		'countdown' => $countdown,
 		'recent'    => max( 0, min( 50, $recent ) ),
 		'next'      => max( 1, min( 50, $next ) ),
+		'ticker'    => empty( $input['ticker'] ) ? 0 : 1,
 		'jaar'      => ( $jaar >= 2000 && $jaar <= 2100 ) ? $jaar : 0,
 	);
 }
@@ -419,6 +421,13 @@ function npo_top2000_settings_page(): void {
 					<th scope="row"><label for="npo-recent">Aantal recent gedraaid</label></th>
 					<td>
 						<input id="npo-recent" type="number" min="0" max="10" name="npo_top2000_settings[recent]" value="<?php echo esc_attr( (string) $opties['recent'] ); ?>">
+					</td>
+				</tr>
+				<tr>
+					<th scope="row">Tickerbalk</th>
+					<td>
+						<label><input type="checkbox" name="npo_top2000_settings[ticker]" value="1" <?php checked( 1, (int) $opties['ticker'] ); ?>> Ticker tonen tijdens de uitzending</label>
+						<p class="description">Scrolt het huidige nummer en de volgende vijf noteringen over de pagina. Alleen zichtbaar zodra de Top 2000 begint.</p>
 					</td>
 				</tr>
 			</table>

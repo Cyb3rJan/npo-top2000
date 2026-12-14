@@ -4,7 +4,7 @@ Tags: npo radio 2, top 2000, dashboard, radio
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 8.0
-Stable tag: 2.2.2
+Stable tag: 2.3.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,6 +18,7 @@ Het paneel heeft dezelfde functies en kaarten als de Home Assistant-versie van Q
 * **Radioprogramma**: lopend programma met voortgangsbalk en wat hierna komt.
 * **Countdown**: dagen, uren, minuten en seconden, en tijdens de uitzending de tijd tot het einde.
 * **Volgende nummers** (1 tot 50, instelbaar) en **Recent afgespeeld**.
+* **Tickerbalk** (aan of uit in de instellingen): scrolt tijdens de uitzending het huidige nummer en de volgende vijf noteringen, en schuift automatisch door zodra het volgende nummer speelt.
 * **Ranglijstvoortgang**: gedraaid, resterend en percentage.
 * **Live tijdlijn**: waargenomen noteringen met paging.
 * **Dagplanning**: per dag met verwachte tijden, dagkiezer en paging.
@@ -64,6 +65,10 @@ https://github.com/Quevinsta/home-assistant-top2000 (MIT-licentie, copyright (c)
 Deze WordPress-port is gemaakt door CyberJan.
 
 == Changelog ==
+
+= 2.3.0 =
+* Tickerbalk toegevoegd: aan of uit in de instellingen, toont tijdens de uitzending het huidige nummer en de volgende vijf noteringen.
+* De ticker volgt de live streammetadata en schuift automatisch door wanneer het volgende nummer begint. Tijdens praten, nieuws of reclame blijft het laatst gedraaide nummer staan.
 
 = 2.2.2 =
 * "Nu op de radio" leest nu rechtstreeks de live streammetadata (ICY StreamTitle) van de Icecast-stream, net als de Home Assistant-versie. De NPO-playlist-API loopt bij nummerwissels achter.

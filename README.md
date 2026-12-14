@@ -54,6 +54,7 @@ De plugin levert dertien kaarten. Elke kaart kan op de beheerpagina en per appar
 
 ### Weergave en persoonlijke voorkeuren
 
+- **Tickerbalk**: aan of uit in de instellingen (standaard aan). Scrolt tijdens de uitzending het huidige nummer en de volgende vijf noteringen, en schuift automatisch door wanneer het volgende nummer begint.
 - **Spoiler-vrij**: verbergt noteringen en posities tot ze gedraaid zijn. De stand staat per gebruiker in `localStorage`.
 - **Compact**: dichtere kaarten voor kleinere schermen.
 - **Volledig scherm**: het dashboard vult het browservenster.

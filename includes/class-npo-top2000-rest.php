@@ -162,6 +162,17 @@ class NPO_Top2000_REST {
 			$test_payload = self::test_payload();
 		}
 
+		$ticker = null;
+		if ( $test && is_array( $test_payload ) && ! empty( $test_payload['matched'] ) && is_int( $test_payload['position'] ?? null ) ) {
+			$ticker = self::ticker_data( $edition, $test_payload );
+		} elseif ( 'live' === $phase ) {
+			if ( ! empty( $now['matched'] ) && is_int( $now['position'] ?? null ) ) {
+				$ticker = self::ticker_data( $edition, $now );
+			} elseif ( is_array( $live['current'] ) && (int) ( $live['current']['year'] ?? 0 ) === $edition ) {
+				$ticker = self::ticker_data( $edition, $live['current'] );
+			}
+		}
+
 		$total   = count( NPO_Top2000_Engine::row_map( $edition ) );
 		$actief  = ( 'live' === $phase || $test ) && is_int( $now['position'] ?? null ) ? (int) $now['position'] : null;
 		$played  = ( null !== $actief && $total > 0 ) ? max( 0, $total - $actief ) : 0;
@@ -189,6 +200,7 @@ class NPO_Top2000_REST {
 			'program'   => is_array( $program ) ? $program : null,
 			'next_program' => is_array( $next ) ? $next : null,
 			'recent_tracks' => $recent_tracks,
+			'ticker'    => $ticker,
 			'timeline'  => array(
 				'count'     => is_array( $live['current'] ) ? count( $live['timeline'] ) : 0,
 				'current'   => $live['current'],
@@ -222,6 +234,43 @@ class NPO_Top2000_REST {
 		);
 
 		return new WP_REST_Response( $data, 200 );
+	}
+
+	/**
+	 * Tickergegevens: het huidige nummer en de volgende vijf noteringen.
+	 *
+	 * @param array<string, mixed> $current
+	 * @return array<string, mixed>
+	 */
+	private static function ticker_data( int $edition, array $current ): array {
+		$pos = (int) ( $current['position'] ?? 0 );
+		if ( $pos < 1 ) {
+			return array();
+		}
+
+		$map  = NPO_Top2000_Engine::row_map( $edition );
+		$next = array();
+		for ( $rank = $pos - 1; $rank > max( 0, $pos - 6 ); $rank-- ) {
+			if ( ! isset( $map[ $rank - 1 ] ) ) {
+				continue;
+			}
+			$r      = $map[ $rank - 1 ];
+			$next[] = array(
+				'position' => (int) $r['position'],
+				'artist'   => (string) $r['artist'],
+				'title'    => (string) $r['title'],
+			);
+		}
+
+		return array(
+			'position'      => $pos,
+			'artist'        => (string) ( $current['artist'] ?? '' ),
+			'title'         => (string) ( $current['title'] ?? '' ),
+			'next'          => $next,
+			'next_position' => $next[0]['position'] ?? null,
+			'next_artist'   => $next[0]['artist'] ?? null,
+			'next_title'    => $next[0]['title'] ?? null,
+		);
 	}
 
 	/**

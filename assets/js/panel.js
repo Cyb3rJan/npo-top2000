@@ -312,6 +312,43 @@
 		applyCover(body.querySelector('[data-cover]'), a.artist, a.title, a.image || null);
 	}
 
+	function renderTicker() {
+		var el = root.querySelector('[data-ticker]');
+		if (!el) return;
+		var t = state.ticker;
+		var show = !!t && t.position != null && (state.phase === 'live' || state.test.active);
+		el.hidden = !show;
+		var track = el.querySelector('[data-ticker-track]');
+		if (!track) return;
+		if (!show) {
+			track.innerHTML = '';
+			track.removeAttribute('data-key');
+			return;
+		}
+		var key = [spoiler ? '1' : '0', t.position, t.artist, t.title].concat((t.next || []).map(function (n) { return n.position + ':' + n.artist + ':' + n.title; })).join('|');
+		if (track.getAttribute('data-key') === key) return;
+		track.setAttribute('data-key', key);
+
+		var items = '<span class="npo-ticker__item npo-ticker__item--now">' +
+			'<span class="npo-ticker__tag">NU</span>' +
+			'<span class="npo-ticker__pos">' + esc(maskPos(t.position)) + '</span>' +
+			'<span class="npo-ticker__name">' + esc(t.artist) + ' – ' + esc(t.title) + '</span></span>';
+		(t.next || []).forEach(function (n) {
+			items += '<span class="npo-ticker__sep" aria-hidden="true">•</span>' +
+				'<span class="npo-ticker__item">' +
+				'<span class="npo-ticker__pos">' + esc(maskPos(n.position)) + '</span>' +
+				'<span class="npo-ticker__name">' + esc(n.artist) + ' – ' + esc(n.title) + '</span></span>';
+		});
+		items += '<span class="npo-ticker__sep" aria-hidden="true">•</span>';
+		track.innerHTML = '<div class="npo-ticker__group">' + items + '</div>' +
+			'<div class="npo-ticker__group" aria-hidden="true">' + items + '</div>';
+
+		var group = track.querySelector('.npo-ticker__group');
+		var width = group ? group.scrollWidth : 0;
+		var secs = Math.max(18, Math.round(width / 80));
+		track.style.animationDuration = secs + 's';
+	}
+
 	function renderProgram() {
 		var body = root.querySelector('[data-body="program"]');
 		var p = state.program;
@@ -1190,6 +1227,7 @@
 		if (upd) upd.textContent = 'Bijgewerkt ' + fmtTime(new Date().toISOString());
 
 		if (visible('music')) renderMusic();
+		renderTicker();
 		if (visible('program')) renderProgram();
 		if (visible('countdown')) renderCountdown();
 		if (visible('tracks')) renderTracks();

@@ -73,6 +73,15 @@ function npo_top2000_render( array $atts ): string {
 			</div>
 		</header>
 
+		<?php if ( (int) npo_top2000_option( 'ticker' ) ) : ?>
+		<div class="npo-ticker" data-ticker hidden aria-label="Top 2000 ticker">
+			<span class="npo-ticker__label">TOP 2000</span>
+			<div class="npo-ticker__viewport">
+				<div class="npo-ticker__track" data-ticker-track></div>
+			</div>
+		</div>
+		<?php endif; ?>
+
 		<div class="npo-reveal" data-reveal hidden></div>
 
 		<main class="npo-grid">
