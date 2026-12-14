@@ -3,7 +3,7 @@
  * Plugin Name:       Top 2000 Control Center
  * Plugin URI:        https://cyb3rjan.com
  * Description:       Donker dashboard met wat NPO Radio 2 nu draait, het programma, de countdown, ranglijstvoortgang, favorieten, zoeken en inzichten uit de Top 2000-lijst. Shortcode [top2000], blok en widget.
- * Version:           2.2.1
+ * Version:           2.2.2
  * Requires at least: 6.0
  * Requires PHP:      8.0
  * Author:            Svetlana
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'NPO_TOP2000_VERSION', '2.2.1' );
+define( 'NPO_TOP2000_VERSION', '2.2.2' );
 define( 'NPO_TOP2000_FILE', __FILE__ );
 define( 'NPO_TOP2000_DIR', plugin_dir_path( __FILE__ ) );
 define( 'NPO_TOP2000_URL', plugin_dir_url( __FILE__ ) );

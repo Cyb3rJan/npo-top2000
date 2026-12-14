@@ -4,7 +4,7 @@ Tags: npo radio 2, top 2000, dashboard, radio
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 8.0
-Stable tag: 2.2.1
+Stable tag: 2.2.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -64,6 +64,10 @@ https://github.com/Quevinsta/home-assistant-top2000 (MIT-licentie, copyright (c)
 Deze WordPress-port is gemaakt door CyberJan.
 
 == Changelog ==
+
+= 2.2.2 =
+* "Nu op de radio" leest nu rechtstreeks de live streammetadata (ICY StreamTitle) van de Icecast-stream, net als de Home Assistant-versie. De NPO-playlist-API loopt bij nummerwissels achter.
+* Tijdens praatprogramma's, nieuws en reclame toont de kaart het programma in plaats van een oud nummer.
 
 = 2.2.1 =
 * Volumeschuif in "Nu op de radio" werkt nu op het slepen zelf (input-event) in plaats van alleen op klikken.

@@ -811,24 +811,27 @@ class NPO_Top2000_Engine {
 			return $leeg;
 		}
 
-		$artist = self::display_artist( (string) $nu['artist'] );
-		$titel  = (string) $nu['title'];
-		$type   = self::classify_stream_title( $artist . ' - ' . $titel );
+		$raw    = ! empty( $nu['raw'] ) ? (string) $nu['raw'] : (string) $nu['artist'] . ' - ' . (string) $nu['title'];
+		$type   = self::classify_stream_title( $raw );
+		$artist = 'music' === $type['kind'] ? self::display_artist( (string) $type['artist'] ) : '';
+		$titel  = 'music' === $type['kind'] ? (string) $type['title'] : '';
 
 		$now = $leeg;
 		$now['connected']      = true;
 		$now['artist']         = $artist;
 		$now['title']          = $titel;
-		$now['image']          = (string) $nu['image'];
-		$now['start']          = $nu['start'];
-		$now['stop']           = $nu['stop'];
-		$now['start_time']     = $nu['start_time'];
-		$now['progress']       = (int) $nu['progress'];
+		$now['image']          = (string) ( $nu['image'] ?? '' );
+		$now['start']          = $nu['start'] ?? null;
+		$now['stop']           = $nu['stop'] ?? null;
+		$now['start_time']     = (string) ( $nu['start_time'] ?? '' );
+		$now['progress']       = (int) ( $nu['progress'] ?? 0 );
 		$now['playing_music']  = 'music' === $type['kind'];
 		$now['metadata_status'] = $type['kind'];
 		$now['broadcast_type'] = $type['kind'];
+		$now['metadata_source'] = (string) ( $nu['source'] ?? 'api' );
+		$now['raw_title']      = $raw;
 
-		$matched = self::find_track( $edition, $artist, $titel );
+		$matched = 'music' === $type['kind'] ? self::find_track( $edition, $artist, $titel ) : array( null, 0, '' );
 		if ( null !== $matched[0] ) {
 			$rij    = $matched[0];
 			$pos    = (int) $rij['position'];

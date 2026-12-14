@@ -120,20 +120,153 @@ class NPO_Top2000_Client {
 	}
 
 	/**
+	 * Live StreamTitle van de Icecast-stream, net als de HA-versie.
+	 * De NPO-playlist loopt daar soms minuten op achter.
+	 *
+	 * @return array{raw: string, since: int, ok: bool}
+	 */
+	private function icy_metadata(): array {
+		$cached = get_transient( 'npo_top2000_icy' );
+		if ( is_array( $cached ) && isset( $cached['raw'] ) ) {
+			return $cached;
+		}
+
+		$raw = '';
+		$fp  = @fsockopen( 'icecast.omroep.nl', 80, $errno, $errstr, 3 );
+		if ( $fp ) {
+			stream_set_timeout( $fp, 6 );
+			fwrite( $fp, "GET /radio2-bb-mp3 HTTP/1.1\r\nHost: icecast.omroep.nl\r\nUser-Agent: " . self::USER_AGENT . "\r\nIcy-MetaData: 1\r\nConnection: close\r\n\r\n" );
+			$metaint = 0;
+			while ( ( $line = fgets( $fp, 1024 ) ) !== false ) {
+				$line = trim( $line );
+				if ( preg_match( '/^icy-metaint:\s*(\d+)/i', $line, $m ) ) {
+					$metaint = (int) $m[1];
+				}
+				if ( '' === $line ) {
+					break;
+				}
+			}
+			if ( $metaint > 0 ) {
+				$left = $metaint;
+				while ( $left > 0 && ! feof( $fp ) ) {
+					$chunk = fread( $fp, min( 8192, $left ) );
+					if ( false === $chunk || '' === $chunk ) {
+						break;
+					}
+					$left -= strlen( $chunk );
+				}
+				$len = fread( $fp, 1 );
+				if ( is_string( $len ) && '' !== $len ) {
+					$mlen = ord( $len ) * 16;
+					$meta = '';
+					while ( strlen( $meta ) < $mlen && ! feof( $fp ) ) {
+						$chunk = fread( $fp, $mlen - strlen( $meta ) );
+						if ( false === $chunk || '' === $chunk ) {
+							break;
+						}
+						$meta .= $chunk;
+					}
+					if ( preg_match( "/StreamTitle='(.*?)';/s", $meta, $m ) ) {
+						$raw = trim( $m[1] );
+					}
+				}
+			}
+			fclose( $fp );
+		}
+
+		$out = array( 'raw' => $raw, 'since' => time(), 'ok' => '' !== $raw );
+		if ( '' !== $raw ) {
+			$vorige = (string) get_option( 'npo_top2000_icy_raw', '' );
+			$since  = (int) get_option( 'npo_top2000_icy_since', 0 );
+			if ( $vorige !== $raw || ! $since ) {
+				$since = time();
+				update_option( 'npo_top2000_icy_raw', $raw, false );
+				update_option( 'npo_top2000_icy_since', $since, false );
+			}
+			$out['since'] = $since;
+		}
+		set_transient( 'npo_top2000_icy', $out, '' !== $raw ? 20 : 10 );
+
+		return $out;
+	}
+
+	/**
 	 * Het nummer dat nu speelt.
 	 *
 	 * @return array<string, mixed>|WP_Error|null
 	 */
 	public function now_playing() {
+		$icy    = $this->icy_metadata();
 		$tracks = $this->tracks();
-		if ( is_wp_error( $tracks ) || ! $tracks ) {
-			return $tracks;
+		$lijst  = ( is_wp_error( $tracks ) || ! $tracks ) ? array() : $tracks;
+		$nu     = new DateTimeImmutable( 'now', self::tz() );
+
+		// De streammetadata is leidend: die verandert op het moment van wisselen.
+		if ( '' !== $icy['raw'] ) {
+			$raw   = $icy['raw'];
+			$delen = preg_split( '/\s+[-–—]\s+/', $raw, 2 );
+			$muziek = 2 === count( $delen ) && ! preg_match( '/^npo\s+radio\s*2(?:$|\s|[:|–—-])/i', $raw );
+
+			if ( ! $muziek ) {
+				return array(
+					'raw'       => $raw,
+					'source'    => 'icy',
+					'artist'    => '',
+					'title'     => '',
+					'image'     => '',
+					'start'     => null,
+					'stop'      => null,
+					'start_raw' => '',
+					'start_time'=> '',
+					'stop_time' => '',
+					'progress'  => 0,
+				);
+			}
+
+			$artist = trim( $delen[0] );
+			$title  = trim( $delen[1] );
+			$match  = null;
+			foreach ( $lijst as $track ) {
+				$ta = NPO_Top2000_List::normalize( (string) ( $track['artist'] ?? '' ) );
+				$tt = NPO_Top2000_List::normalize( (string) ( $track['title'] ?? '' ) );
+				$na = NPO_Top2000_List::normalize( $artist );
+				$nt = NPO_Top2000_List::normalize( $title );
+				if ( $ta === $na && ( $tt === $nt || false !== strpos( $tt, $nt ) || false !== strpos( $nt, $tt ) ) ) {
+					$match = $track;
+					break;
+				}
+			}
+
+			if ( $match ) {
+				$start = $this->moment( (string) $match['startdatetime'] );
+				$stop  = $this->moment( (string) $match['enddatetime'] );
+			}
+			$start = $start ?? ( new DateTimeImmutable( '@' . $icy['since'] ) )->setTimezone( self::tz() );
+			$stop  = $stop ?? $start->modify( '+3 minutes' );
+			$duur  = max( 1, $stop->getTimestamp() - $start->getTimestamp() );
+			$pct   = max( 0, min( 100, (int) round( ( $nu->getTimestamp() - $start->getTimestamp() ) / $duur * 100 ) ) );
+
+			return array(
+				'raw'        => $raw,
+				'source'     => 'icy',
+				'artist'     => $artist,
+				'title'      => $title,
+				'image'      => (string) ( $match['image_url_400x400'] ?? ( $match['image_url_200x200'] ?? '' ) ),
+				'start'      => $start->format( DATE_ATOM ),
+				'stop'       => $stop->format( DATE_ATOM ),
+				'start_raw'  => (string) ( $match['startdatetime'] ?? '' ),
+				'start_time' => $start->format( 'H:i' ),
+				'stop_time'  => $stop->format( 'H:i' ),
+				'progress'   => $pct,
+			);
 		}
 
-		$nu    = new DateTimeImmutable( 'now', self::tz() );
-		$actief = null;
+		if ( ! $lijst ) {
+			return is_wp_error( $tracks ) ? $tracks : null;
+		}
 
-		foreach ( $tracks as $track ) {
+		$actief = null;
+		foreach ( $lijst as $track ) {
 			$start = isset( $track['startdatetime'] ) ? $this->moment( (string) $track['startdatetime'] ) : null;
 			$stop  = isset( $track['enddatetime'] ) ? $this->moment( (string) $track['enddatetime'] ) : null;
 			if ( ! $start || ! $stop ) {
@@ -145,21 +278,24 @@ class NPO_Top2000_Client {
 			}
 		}
 
+		// Geen eeuwige terugval op het laatst gedraaide nummer.
 		if ( ! $actief ) {
-			$eerste = $tracks[0];
+			$eerste = $lijst[0];
 			$start  = isset( $eerste['startdatetime'] ) ? $this->moment( (string) $eerste['startdatetime'] ) : null;
 			$stop   = isset( $eerste['enddatetime'] ) ? $this->moment( (string) $eerste['enddatetime'] ) : null;
-			if ( ! $start || ! $stop ) {
+			if ( ! $start || ! $stop || $nu->getTimestamp() - $stop->getTimestamp() > 60 ) {
 				return null;
 			}
 			$actief = array( 'track' => $eerste, 'start' => $start, 'stop' => $stop );
 		}
 
-		$duur     = max( 1, $actief['stop']->getTimestamp() - $actief['start']->getTimestamp() );
+		$duur       = max( 1, $actief['stop']->getTimestamp() - $actief['start']->getTimestamp() );
 		$verstreken = $nu->getTimestamp() - $actief['start']->getTimestamp();
 		$percentage = max( 0, min( 100, (int) round( $verstreken / $duur * 100 ) ) );
 
 		return array(
+			'raw'         => (string) ( $actief['track']['artist'] ?? '' ) . ' - ' . (string) ( $actief['track']['title'] ?? '' ),
+			'source'      => 'api',
 			'artist'      => (string) ( $actief['track']['artist'] ?? '' ),
 			'title'       => (string) ( $actief['track']['title'] ?? '' ),
 			'image'       => (string) ( $actief['track']['image_url_400x400'] ?? ( $actief['track']['image_url_200x200'] ?? '' ) ),
