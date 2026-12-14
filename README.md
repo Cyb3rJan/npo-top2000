@@ -2,6 +2,8 @@
 
 Een WordPress-plugin die het NPO Radio 2 Top 2000-dashboard van de Home Assistant-versie (1.9.5) naar WordPress brengt: hetzelfde Control Center met dezelfde kaarten, dezelfde weergaveopties, stemlijsten, favorietenlijsten, ranglijstzoeker, dagplanning, live tijdlijn en testmodus.
 
+> **Met dank aan Quevinsta.** De Home Assistant-versie waarop deze plugin is gebaseerd is gemaakt door Quevinsta: [Quevinsta/home-assistant-top2000](https://github.com/Quevinsta/home-assistant-top2000). Zonder dat project was deze WordPress-port er niet geweest.
+
 De plugin is geschreven in gewone PHP, JavaScript en CSS: geen buildstap, geen Node, geen externe front-end libraries en geen tracking. De lijsten staan in de eigen WordPress-database, de kaarten praten met de eigen REST-API van de plugin.
 
 ![Top 2000 Control Center](docs/images/dashboard.png)
@@ -239,8 +241,13 @@ De plugin heeft geen buildstap. Een wijziging in `includes/` of `assets/` is dir
 
 De plugin slaat geen bezoekersgegevens op en gebruikt geen analytics. Stemlijsten en favorieten staan in de WordPress-database (user meta), de spoilerstand en layout in de browser (`localStorage`). Voor albumhoezen en de NPO-stream worden verzoeken vanaf de server of browser gedaan naar NPO/iTunes; er gaan geen gebruikersnamen mee.
 
+## Credits en herkomst
+
+- **Home Assistant-versie (oorspronkelijk project):** *Top 2000* door **Quevinsta**, <https://github.com/Quevinsta/home-assistant-top2000>. MIT-licentie, copyright (c) 2026 Quevinsta. Deze plugin volgt de kaarten en functionaliteit van die versie 1.9.5.
+- **WordPress-port:** **CyberJan**, <https://git.cyb3rjan.com/CyberJan/npo-top2000>.
+
+De WordPress-plugin valt onder GPL-2.0-or-later; de MIT-licentie van het oorspronkelijke project staat in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
+
 ## Licentie
 
 GPL-2.0-or-later. Zie [LICENSE](LICENSE).
-
-De plugin is een WordPress-port van de Home Assistant-versie *Top 2000* (1.9.5) en volgt dezelfde functionaliteit en kaarten. De Home Assistant-versie en dit WordPress-project zijn oorspronkelijk gemaakt door CyberJan.

@@ -12,7 +12,7 @@ Donker dashboard voor NPO Radio 2: wat er nu draait, het programma, de countdown
 
 == Description ==
 
-Het paneel heeft dezelfde functies en kaarten als de Home Assistant-versie:
+Het paneel heeft dezelfde functies en kaarten als de Home Assistant-versie van Quevinsta (https://github.com/Quevinsta/home-assistant-top2000):
 
 * **Nu op de radio**: live status, stream, hoesafbeelding, rank en historie.
 * **Radioprogramma**: lopend programma met voortgangsbalk en wat hierna komt.
@@ -56,6 +56,12 @@ Van de publieke endpoints van NPO Radio 2 (`/api/tracks` en `/api/broadcasts`), 
 = Verstuurt de plugin iets naar buiten? =
 
 Alleen de opvragingen bij nporadio2.nl en, als je op Luisteren klikt, de audiostream van NPO. Geen tracking, geen externe scripts, geen cookies.
+
+== Credits ==
+
+De Home Assistant-versie waarop deze plugin is gebaseerd is gemaakt door Quevinsta:
+https://github.com/Quevinsta/home-assistant-top2000 (MIT-licentie, copyright (c) 2026 Quevinsta).
+Deze WordPress-port is gemaakt door CyberJan.
 
 == Changelog ==
 
