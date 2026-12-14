@@ -4,7 +4,7 @@ Tags: npo radio 2, top 2000, dashboard, radio
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 8.0
-Stable tag: 2.2.0
+Stable tag: 2.2.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -64,6 +64,10 @@ https://github.com/Quevinsta/home-assistant-top2000 (MIT-licentie, copyright (c)
 Deze WordPress-port is gemaakt door CyberJan.
 
 == Changelog ==
+
+= 2.2.1 =
+* Volumeschuif in "Nu op de radio" werkt nu op het slepen zelf (input-event) in plaats van alleen op klikken.
+* Gekozen volume wordt onthouden en springt niet meer terug naar 50% bij het verversen van de kaart.
 
 = 2.2.0 =
 * Zelfde functies en kaarten als de Home Assistant-versie 1.9.5.

@@ -243,10 +243,16 @@
 	}
 
 	var audio = null;
+	var volume = 0.5;
+	try {
+		var bewaard = Number(localStorage.getItem('npo-top2000.volume.v1'));
+		if (isFinite(bewaard) && bewaard >= 0 && bewaard <= 100) volume = bewaard / 100;
+	} catch (e) {}
 	function player() {
 		if (!audio) {
 			audio = new Audio(STREAM);
 			audio.preload = 'none';
+			audio.volume = volume;
 		}
 		return audio;
 	}
@@ -255,7 +261,7 @@
 		return '<div class="npo-player">' +
 			'<button type="button" class="npo-btn npo-btn--rood" data-act="play">Luisteren</button>' +
 			'<button type="button" class="npo-btn" data-act="stop">Stop</button>' +
-			'<input class="npo-range" type="range" min="0" max="100" value="50" data-act="volume" aria-label="Volume">' +
+			'<input class="npo-range" type="range" min="0" max="100" value="' + Math.round(volume * 100) + '" data-act="volume" aria-label="Volume">' +
 			'</div>';
 	}
 
@@ -1251,13 +1257,19 @@
 			var act = t.getAttribute('data-act');
 			if (act === 'play') { player().play().catch(function () { toast('Stream niet bereikbaar'); }); }
 			else if (act === 'stop') { player().pause(); }
-			else if (act === 'volume') { player().volume = Number(t.value) / 100; }
 			return;
 		}
 		if (t.hasAttribute('data-modal-close') || t.getAttribute('data-modal') !== null) {
 			if (t.getAttribute('data-modal') === '' && e.target !== t && !t.hasAttribute('data-modal-close')) return;
 			closeModal();
 		}
+	});
+	root.addEventListener('input', function (e) {
+		var t = e.target;
+		if (!t || !t.matches || !t.matches('[data-act="volume"]')) return;
+		volume = Math.max(0, Math.min(1, Number(t.value) / 100));
+		player().volume = volume;
+		try { localStorage.setItem('npo-top2000.volume.v1', String(Math.round(volume * 100))); } catch (err) {}
 	});
 	document.addEventListener('keydown', function (e) {
 		if (e.key === 'Escape') {
