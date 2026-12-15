@@ -75,7 +75,7 @@ Vereisten: WordPress 6.0 of hoger, PHP 8.0 of hoger, en schrijfrechten op de dat
 
 1. Download de laatste release (zip) of bouw de zip zelf uit de pluginmap.
 2. Ga naar **Plugins → Nieuwe toevoegen → Plugin uploaden**.
-3. Kies `npo-top2000.zip`, klik **Nu installeren** en daarna **Activeren**.
+3. Kies `npo-top2000-2.4.0.zip`, klik **Nu installeren** en daarna **Activeren**.
 
 **Handmatig**
 

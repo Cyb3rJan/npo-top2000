@@ -4,4 +4,4 @@
 .idea/
 .vscode/
 node_modules/
-!dist/npo-top2000.zip
+!dist/npo-top2000-*.zip
