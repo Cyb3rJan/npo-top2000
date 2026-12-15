@@ -4,7 +4,7 @@ Tags: npo radio 2, top 2000, dashboard, radio
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 8.0
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,14 +21,14 @@ Het paneel heeft dezelfde functies en kaarten als de Home Assistant-versie van Q
 * **Tickerbalk** (aan of uit in de instellingen): scrolt tijdens de uitzending het huidige nummer en de volgende vijf noteringen, en schuift automatisch door zodra het volgende nummer speelt.
 * **Ranglijstvoortgang**: gedraaid, resterend en percentage.
 * **Live tijdlijn**: waargenomen noteringen met paging.
-* **Dagplanning**: per dag met verwachte tijden, dagkiezer en paging.
+* **Dagplanning**: officieel NPO-uitzendschema per uur (25 t/m 31 december), met terugval op schattingen, dagkiezer en paging.
 * **Mijn stemlijst**: NPO-link of eigen lijst, afvinken, teller, afstand tot nu, verwachte tijd, max 10 lijsten en 35 nummers.
 * **Favorieten** en **Favorietenlijsten** (artiesten en nummers), met het huidige nummer toevoegen.
 * **Ranglijst zoeken**: op artiest, titel of nummer met historie en details per notering.
 * **Top 2000 Insights**: artiesten, decennia, stijgers, dalers, nieuw en verdwenen, per jaargang.
 * **Artiest in cijfers** en **notering-detail** als popup.
 * **Servermonitoring**.
-* **Weergaveopties**: spoiler-vrij, compacte weergave, volledig scherm, indeling per apparaat bewerken (verbergen, volgorde, aantallen), exporteren en importeren.
+* **Weergaveopties**: spoiler-vrij, compacte weergave, volledig scherm met eigen indeling en vier voorinstellingen, indeling per apparaat bewerken (verbergen, volgorde, aantallen), exporteren en importeren.
 * **Testmodus** voor beheerders zolang de uitzending nog niet loopt.
 
 Gebruik de shortcode `[top2000]`, het blok "Top 2000 Control Center" of de widget.
@@ -65,6 +65,13 @@ https://github.com/Quevinsta/home-assistant-top2000 (MIT-licentie, copyright (c)
 Deze WordPress-port is gemaakt door CyberJan.
 
 == Changelog ==
+
+= 2.4.0 =
+* Officieel NPO-uitzendschema 2026: alle 2000 noteringen in 168 uurblokken, gebruikt in dagplanning, ranglijst zoeken, notering-detail en stem- en favorietenlijsten. Terugval op schattingen als het schema ontbreekt.
+* Dagplanning groepeert noteringen per uitzenduur.
+* Volledig scherm heeft een eigen, apart opgeslagen indeling met vier voorinstellingen: Standaard, Lange speellijst, Albumhoes centraal en Compact overzicht.
+* Hoesgrootte, tekstgrootte, bovenbalk aan of uit en automatisch passende volgende nummers zijn instelbaar. Kaarten zijn in de layoutmodal ook te verslepen.
+* Bijgewerkt naar de functionaliteit van de Home Assistant-versie 1.9.6 en 1.9.7.
 
 = 2.3.0 =
 * Tickerbalk toegevoegd: aan of uit in de instellingen, toont tijdens de uitzending het huidige nummer en de volgende vijf noteringen.

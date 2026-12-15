@@ -17,6 +17,17 @@
 		if (isNaN(d.getTime())) return '';
 		try { return d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' }); } catch (e) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 	}
+	function airtimeRange(t) {
+		if (!t || t.airtime_source !== 'official' || !t.broadcast_start || !t.broadcast_end) return '';
+		var a = fmtTime(t.broadcast_start), b = fmtTime(t.broadcast_end);
+		return a && b ? a + ' - ' + b : '';
+	}
+	function airtimeSuffix(t) {
+		var range = airtimeRange(t);
+		if (range) return ' <span class="npo-muted">' + esc(range) + '</span>';
+		if (t && t.estimated_time) return ' <span class="npo-muted">ca. ' + esc(fmtTime(t.estimated_time)) + '</span>';
+		return '';
+	}
 	function fmtDay(ymd) {
 		var p = String(ymd).split('-');
 		var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
@@ -65,6 +76,13 @@
 	var cardEls = Array.prototype.slice.call(root.querySelectorAll('.npo-card'));
 	var CARD_IDS = cardEls.map(function (c) { return c.getAttribute('data-card'); });
 	var CORE = ['music', 'program', 'countdown', 'tracks', 'progress'];
+	var TV_CARDS = ['music', 'countdown', 'program', 'tracks', 'recent', 'progress'];
+	var TV_PRESETS = {
+		standard: { label: 'Standaard', order: ['music', 'countdown', 'program', 'tracks', 'recent', 'progress'], hidden: ['recent'], cover: 'large', font: 'auto', nextAuto: false },
+		queue: { label: 'Lange speellijst', order: ['music', 'program', 'recent', 'progress', 'countdown', 'tracks'], hidden: ['recent'], cover: 'large', font: 'auto', nextAuto: true },
+		artwork: { label: 'Albumhoes centraal', order: ['music', 'program', 'tracks', 'recent', 'progress', 'countdown'], hidden: ['recent', 'program', 'tracks'], cover: 'xl', font: 'auto', nextAuto: false },
+		compact: { label: 'Compact overzicht', order: ['music', 'countdown', 'program', 'tracks', 'recent', 'progress'], hidden: [], cover: 'normal', font: 'normal', nextAuto: true }
+	};
 	var DEFAULTS = {
 		order: CARD_IDS.slice(),
 		hidden: [],
@@ -76,7 +94,6 @@
 	var state = null;
 	var stateAt = 0;
 	var clockOffset = 0;
-	var layout = loadLayout();
 	var spoiler = false;
 	try { spoiler = localStorage.getItem('npo-top2000.spoiler.v1') === 'true'; } catch (e) {}
 	var activeList = {};
@@ -92,43 +109,176 @@
 	try { coverCache = JSON.parse(localStorage.getItem('npo-top2000.covers.v1') || '{}') || {}; } catch (e) { coverCache = {}; }
 
 	function profile() { return window.matchMedia('(max-width: 760px)').matches ? 'mobile' : 'desktop'; }
-	function layoutKey() { return 'npo-top2000.layout.v1.' + profile(); }
-	function loadLayout() {
-		try {
-			var stored = JSON.parse(localStorage.getItem(layoutKey()) || 'null');
-			if (stored && Array.isArray(stored.order)) {
-				var known = stored.order.filter(function (id) { return CARD_IDS.indexOf(id) >= 0; });
-				CARD_IDS.forEach(function (id) { if (known.indexOf(id) < 0) known.push(id); });
-				return {
-					order: known,
-					hidden: Array.isArray(stored.hidden) ? stored.hidden : [],
-					compact: !!stored.compact,
-					next: Math.max(1, Math.min(50, Number(stored.next) || DEFAULTS.next)),
-					recent: Math.max(1, Math.min(50, Number(stored.recent) || DEFAULTS.recent))
-				};
-			}
-		} catch (e) {}
+	function isTv() { return root.classList.contains('tv-mode'); }
+	function activeProfile() { return isTv() ? 'fullscreen' : profile(); }
+	function layoutKey(prof) { return 'npo-top2000.layout.v1.' + (prof || activeProfile()); }
+	function tvDefaults(preset) {
+		var p = TV_PRESETS[preset] ? preset : 'standard';
+		var d = TV_PRESETS[p];
+		return {
+			order: d.order.slice(),
+			hidden: d.hidden.slice(),
+			compact: false,
+			next: 5,
+			recent: 3,
+			preset: p,
+			cover: d.cover,
+			font: d.font,
+			header: true,
+			nextAuto: !!d.nextAuto,
+			customOrder: false
+		};
+	}
+	function validateFullscreen(stored) {
+		var base = tvDefaults(stored && stored.preset);
+		if (!stored || typeof stored !== 'object') return base;
+		var order = Array.isArray(stored.order) ? stored.order.filter(function (id, i, a) { return TV_CARDS.indexOf(id) >= 0 && a.indexOf(id) === i; }) : base.order.slice();
+		base.order.forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); });
+		base.order = order;
+		base.customOrder = !!stored.customOrder || order.join(',') !== tvDefaults(base.preset).order.join(',');
+		base.hidden = Array.isArray(stored.hidden) ? stored.hidden.filter(function (id) { return TV_CARDS.indexOf(id) >= 0 && id !== 'music'; }) : base.hidden;
+		base.cover = ['normal', 'large', 'xl'].indexOf(stored.cover) >= 0 ? stored.cover : base.cover;
+		base.font = ['auto', 'normal', 'large'].indexOf(stored.font) >= 0 ? stored.font : base.font;
+		base.header = typeof stored.header === 'boolean' ? stored.header : base.header;
+		base.nextAuto = typeof stored.nextAuto === 'boolean' ? stored.nextAuto : base.nextAuto;
+		base.next = Math.max(1, Math.min(50, Number(stored.next) || base.next));
+		base.recent = Math.max(1, Math.min(50, Number(stored.recent) || base.recent));
+		return base;
+	}
+	function loadLayout(prof) {
+		prof = prof || activeProfile();
+		var stored = null;
+		try { stored = JSON.parse(localStorage.getItem(layoutKey(prof)) || 'null'); } catch (e) {}
+		if (prof === 'fullscreen') return validateFullscreen(stored);
+		if (stored && Array.isArray(stored.order)) {
+			var known = stored.order.filter(function (id) { return CARD_IDS.indexOf(id) >= 0; });
+			CARD_IDS.forEach(function (id) { if (known.indexOf(id) < 0) known.push(id); });
+			return {
+				order: known,
+				hidden: Array.isArray(stored.hidden) ? stored.hidden : [],
+				compact: !!stored.compact,
+				next: Math.max(1, Math.min(50, Number(stored.next) || DEFAULTS.next)),
+				recent: Math.max(1, Math.min(50, Number(stored.recent) || DEFAULTS.recent))
+			};
+		}
 		return JSON.parse(JSON.stringify(DEFAULTS));
 	}
 	function saveLayout() {
 		try { localStorage.setItem(layoutKey(), JSON.stringify(layout)); } catch (e) {}
 	}
+	var layout = loadLayout();
 
-	function applyLayout() {
-		var grid = root.querySelector('.npo-grid');
-		layout.order.forEach(function (id) {
-			var el = grid.querySelector('[data-card="' + id + '"]');
-			if (el) grid.appendChild(el);
+	function fullscreenPlacement(lay, vis) {
+		var placement = {}, rows = 1;
+		var preset = lay.preset || 'standard';
+		if (lay.customOrder) {
+			var ordered = lay.order.filter(function (id) { return vis.indexOf(id) >= 0; });
+			var tall = preset === 'queue' && ordered.length > 1 ? ordered.pop() : null;
+			var width = tall ? 8 : 12;
+			var topCount = !tall && preset !== 'artwork' && ordered.length > 1 ? 2 : 1;
+			var upper = ordered.slice(0, topCount), lower = ordered.slice(topCount);
+			rows = lower.length ? 2 : 1;
+			if (upper.length === 2) {
+				placement[upper[0]] = { column: [1, 9], row: [1, 2] };
+				placement[upper[1]] = { column: [9, 13], row: [1, 2] };
+			} else if (upper.length) {
+				placement[upper[0]] = { column: [1, width + 1], row: [1, 2] };
+			}
+			lower.forEach(function (id, i) {
+				placement[id] = { column: [1 + Math.floor(i * width / lower.length), 1 + Math.floor((i + 1) * width / lower.length)], row: [2, 3] };
+			});
+			if (tall) placement[tall] = { column: [9, 13], row: [1, rows + 1] };
+			return { placement: placement, rows: rows };
+		}
+		var has = function (id) { return vis.indexOf(id) >= 0; };
+		var queue = preset === 'queue' && has('tracks');
+		var right = queue ? 8 : 12;
+		var countdown = !queue && preset !== 'artwork' && has('countdown');
+		var lower = ['program', 'tracks', 'recent', 'progress', 'countdown'].filter(function (id) {
+			return has(id) && !(queue && id === 'tracks') && !(countdown && id === 'countdown');
 		});
+		rows = lower.length ? 2 : 1;
+		var musicEnd = countdown ? 8 : right;
+		placement.music = { column: [1, musicEnd + 1], row: [1, 2] };
+		if (countdown) placement.countdown = { column: [9, 13], row: [1, 2] };
+		if (queue) placement.tracks = { column: [9, 13], row: [1, rows + 1] };
+		lower.forEach(function (id, i) {
+			placement[id] = { column: [1 + Math.floor(i * right / lower.length), 1 + Math.floor((i + 1) * right / lower.length)], row: [2, 3] };
+		});
+		return { placement: placement, rows: rows };
+	}
+	function fitTracks() {
+		if (!isTv() || !layout.nextAuto) return;
+		var card = root.querySelector('[data-card="tracks"]');
+		if (!card || !card.classList.contains('is-tv-visible') || !card.clientHeight) return;
+		var list = card.querySelector('.npo-next');
+		if (!list) return;
+		var rows = Array.prototype.slice.call(list.querySelectorAll('li'));
+		if (!rows.length) return;
+		list.scrollTop = 0;
+		rows.forEach(function (li) { li.hidden = false; });
+		var bottom = card.getBoundingClientRect().bottom;
+		var pad = parseFloat(window.getComputedStyle(card).paddingBottom) || 0;
+		var count = 0;
+		rows.forEach(function (li) {
+			if (count === 0 || li.getBoundingClientRect().bottom <= bottom - pad + 1) count++;
+		});
+		rows.forEach(function (li, i) { li.hidden = i >= count; });
+	}
+	function applyFullscreenLayout(grid) {
+		root.classList.remove('compact-layout');
+		var visibleIds = layout.order.filter(function (id) { return TV_CARDS.indexOf(id) >= 0 && layout.hidden.indexOf(id) < 0; });
 		CARD_IDS.forEach(function (id) {
 			var el = grid.querySelector('[data-card="' + id + '"]');
 			if (!el) return;
-			var hidden = layout.hidden.indexOf(id) >= 0;
-			el.classList.toggle('is-hidden', hidden);
+			el.classList.remove('is-hidden');
+			el.style.gridColumn = '';
+			el.style.gridRow = '';
+			el.classList.toggle('is-tv-visible', visibleIds.indexOf(id) >= 0);
 		});
-		root.classList.toggle('compact-layout', !!layout.compact);
+		var res = fullscreenPlacement(layout, visibleIds);
+		Object.keys(res.placement).forEach(function (id) {
+			var el = grid.querySelector('[data-card="' + id + '"]');
+			if (!el) return;
+			el.style.gridColumn = res.placement[id].column.join(' / ');
+			el.style.gridRow = res.placement[id].row.join(' / ');
+		});
+		grid.setAttribute('data-tv-rows', String(res.rows));
+		root.dataset.tvPreset = layout.preset || 'standard';
+		root.dataset.tvCover = layout.cover || 'large';
+		root.dataset.tvFont = layout.font || 'auto';
+		root.classList.toggle('tv-no-header', !layout.header);
+		if (layout.nextAuto) window.requestAnimationFrame(fitTracks);
+	}
+
+	function applyLayout() {
+		var grid = root.querySelector('.npo-grid');
+		if (isTv()) {
+			applyFullscreenLayout(grid);
+		} else {
+			root.classList.remove('tv-no-header');
+			CARD_IDS.forEach(function (id) {
+				var el = grid.querySelector('[data-card="' + id + '"]');
+				if (!el) return;
+				el.classList.remove('is-tv-visible');
+				el.style.gridColumn = '';
+				el.style.gridRow = '';
+			});
+			layout.order.forEach(function (id) {
+				var el = grid.querySelector('[data-card="' + id + '"]');
+				if (el) grid.appendChild(el);
+			});
+			CARD_IDS.forEach(function (id) {
+				var el = grid.querySelector('[data-card="' + id + '"]');
+				if (!el) return;
+				var hidden = layout.hidden.indexOf(id) >= 0;
+				el.classList.toggle('is-hidden', hidden);
+			});
+			grid.removeAttribute('data-tv-rows');
+			root.classList.toggle('compact-layout', !!layout.compact);
+		}
 		var compactBtn = root.querySelector('[data-tool="compact"]');
-		if (compactBtn) compactBtn.setAttribute('aria-pressed', String(!!layout.compact));
+		if (compactBtn) compactBtn.setAttribute('aria-pressed', String(!!layout.compact && !isTv()));
 		var spoilerBtn = root.querySelector('[data-tool="spoiler"]');
 		if (spoilerBtn) {
 			spoilerBtn.setAttribute('aria-pressed', String(spoiler));
@@ -136,6 +286,7 @@
 		}
 	}
 	function visible(id) {
+		if (isTv()) return layout.order.indexOf(id) >= 0 && layout.hidden.indexOf(id) < 0;
 		return layout.hidden.indexOf(id) < 0;
 	}
 
@@ -584,11 +735,18 @@
 			else if (data.status === 'finished') html += '<p class="npo-muted">De uitzending is afgelopen.</p>';
 			else if (!data.total) html += '<p class="npo-muted">Geen noteringen op deze dag.</p>';
 			else {
+				if (data.schedule_source === 'official') html += '<p class="npo-muted">Officiële uitzendplanning per uur.</p>';
 				html += '<ul class="npo-lijst npo-planlijst">';
 				var ar = activeRank();
+				var lastRange = '';
 				data.tracks.forEach(function (t) {
 					var cur = ar != null && Number(t.position) === Number(ar);
-					html += '<li class="' + (cur ? 'is-nu' : '') + '"><span class="npo-tijd">' + esc(fmtTime(t.estimated_time)) + '</span>' +
+					var range = airtimeRange(t);
+					if (range && range !== lastRange) {
+						html += '<li class="npo-planuur">' + esc(range) + '</li>';
+						lastRange = range;
+					}
+					html += '<li class="' + (cur ? 'is-nu' : '') + '">' + (range ? '' : '<span class="npo-tijd">' + esc(fmtTime(t.estimated_time)) + '</span>') +
 						'<span class="npo-pos">' + esc(maskPos(t.position)) + '</span>' +
 						'<span class="npo-track"><strong>' + esc(t.artist) + '</strong> ' + esc(t.title) + '</span></li>';
 				});
@@ -657,7 +815,7 @@
 				'<span class="npo-track"><strong>' + esc(t.artist) + '</strong> ' + esc(t.title) +
 				(t.ambiguous ? ' <em class="npo-muted">dubbelzinnig</em>' : '') +
 				(dist ? ' <span class="npo-badge npo-badge--afstand">' + esc(dist) + '</span>' : '') +
-				(t.estimated_time && !spoiler ? ' <span class="npo-muted">ca. ' + esc(fmtTime(t.estimated_time)) + '</span>' : '') +
+				(!spoiler ? airtimeSuffix(t) : '') +
 				'</span></li>';
 		});
 		html += '</ul>';
@@ -876,7 +1034,7 @@
 				html += '<li data-rank-row="' + t.position + '">' +
 					'<span class="npo-pos">' + esc(maskPos(t.position)) + '</span>' +
 					'<span class="npo-track"><strong>' + esc(t.artist) + '</strong> ' + esc(t.title) +
-					(t.estimated_time && !spoiler ? ' <span class="npo-muted">ca. ' + esc(fmtTime(t.estimated_time)) + '</span>' : '') +
+					(!spoiler ? airtimeSuffix(t) : '') +
 					(!spoiler ? ' ' + badgeHtml(t) : '') +
 					'</span>' +
 					'<span class="npo-rowact">' +
@@ -916,7 +1074,8 @@
 			html += '<div class="npo-badge npo-badge--pos">' + esc(maskPos(t.position)) + '</div>';
 			html += '<h4>' + esc(t.artist) + ' - ' + esc(t.title) + '</h4>';
 			if (t.release_year) html += '<p class="npo-muted">Jaar: ' + esc(t.release_year) + '</p>';
-			if (t.estimated_time && !spoiler) html += '<p class="npo-muted">Verwachte tijd: ca. ' + esc(fmtTime(t.estimated_time)) + '</p>';
+			if (!spoiler && t.airtime_source === 'official' && airtimeRange(t)) html += '<p class="npo-muted">Uitzendblok: ' + esc(airtimeRange(t)) + '</p>';
+			else if (t.estimated_time && !spoiler) html += '<p class="npo-muted">Verwachte tijd: ca. ' + esc(fmtTime(t.estimated_time)) + '</p>';
 			if (!spoiler) {
 				html += '<p><button type="button" class="npo-btn npo-btn--klein" data-tr-artist>' + esc(t.artist) + ' in cijfers</button>' +
 					(state.logged_in ? ' <button type="button" class="npo-btn npo-btn--klein npo-btn--rood" data-tr-fav>Favoriet</button>' : '') + '</p>';
@@ -1058,16 +1217,36 @@
 	 * Indeling bewerken
 	 * --------------------------------------------------------------- */
 	function openLayout() {
-		root.querySelector('[data-modal-title]').textContent = 'Indeling';
+		var isFull = isTv();
+		root.querySelector('[data-modal-title]').textContent = isFull ? 'Indeling volledig scherm' : 'Indeling';
 		var mb = root.querySelector('[data-modal-body]');
 		var hidden = layout.hidden.slice();
 		var order = layout.order.slice();
-		var html = '<p class="npo-muted">Geldt voor dit apparaat (' + (profile() === 'mobile' ? 'mobiel' : 'desktop') + ').</p><ul class="npo-layoutlijst">';
+		var html = '';
+		if (isFull) {
+			var opts = function (map, cur) {
+				return Object.keys(map).map(function (k) {
+					return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + esc(map[k]) + '</option>';
+				}).join('');
+			};
+			html += '<p class="npo-muted">Geldt voor volledig scherm. De gewone en mobiele indeling blijven apart.</p>' +
+				'<div class="npo-tvinst">' +
+				'<label class="npo-label">Voorinstelling<select class="npo-input" data-tvpreset>' + opts({ standard: 'Standaard', queue: 'Lange speellijst', artwork: 'Albumhoes centraal', compact: 'Compact overzicht' }, layout.preset || 'standard') + '</select></label>' +
+				'<label class="npo-label">Hoesgrootte<select class="npo-input" data-tvcover>' + opts({ normal: 'Normaal', large: 'Groot', xl: 'Extra groot' }, layout.cover || 'large') + '</select></label>' +
+				'<label class="npo-label">Tekstgrootte<select class="npo-input" data-tvfont>' + opts({ auto: 'Automatisch', normal: 'Normaal', large: 'Groot' }, layout.font || 'auto') + '</select></label>' +
+				'<label class="npo-check"><input type="checkbox" data-tvheader ' + (layout.header ? 'checked' : '') + '> Bovenbalk tonen</label>' +
+				'<label class="npo-check"><input type="checkbox" data-tvnextauto ' + (layout.nextAuto ? 'checked' : '') + '> Volgende nummers automatisch laten passen</label>' +
+				'</div>';
+		} else {
+			html += '<p class="npo-muted">Geldt voor dit apparaat (' + (profile() === 'mobile' ? 'mobiel' : 'desktop') + ').</p>';
+		}
+		html += '<p class="npo-muted npo-sleepuitleg">Sleep een kaart of gebruik de pijltjes om te herordenen.</p><ul class="npo-layoutlijst">';
 		order.forEach(function (id, i) {
 			var el = root.querySelector('[data-card="' + id + '"]');
 			var name = el ? el.getAttribute('data-name') : id;
-			html += '<li data-lid="' + id + '">' +
-				'<label class="npo-check"><input type="checkbox" data-lshow ' + (hidden.indexOf(id) < 0 ? 'checked' : '') + '> ' + esc(name) + '</label>' +
+			var lock = isFull && id === 'music';
+			html += '<li data-lid="' + id + '" draggable="true">' +
+				'<label class="npo-check"><input type="checkbox" data-lshow ' + ((lock || hidden.indexOf(id) < 0) ? 'checked' : '') + (lock ? ' disabled' : '') + '> ' + esc(name) + '</label>' +
 				'<span class="npo-layoutbtns"><button type="button" class="npo-btn npo-btn--klein" data-lup ' + (i === 0 ? 'disabled' : '') + '>↑</button>' +
 				'<button type="button" class="npo-btn npo-btn--klein" data-ldown ' + (i === order.length - 1 ? 'disabled' : '') + '>↓</button></span></li>';
 		});
@@ -1100,8 +1279,39 @@
 				li.querySelector('[data-ldown]').onclick = function () { if (i < ids.length - 1) { ul.insertBefore(ul.children[i + 1], li); rebind(); } };
 			});
 		};
+		var dragEl = null;
+		ul.addEventListener('dragstart', function (e) {
+			var li = e.target.closest ? e.target.closest('[data-lid]') : null;
+			if (!li || (e.target.closest && e.target.closest('input,button'))) { e.preventDefault(); return; }
+			dragEl = li;
+			li.classList.add('is-sleep');
+			if (e.dataTransfer) { e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', li.getAttribute('data-lid')); } catch (er) {} }
+		});
+		ul.addEventListener('dragover', function (e) {
+			if (!dragEl) return;
+			e.preventDefault();
+			var target = e.target.closest ? e.target.closest('[data-lid]') : null;
+			if (!target || target === dragEl) return;
+			var rect = target.getBoundingClientRect();
+			ul.insertBefore(dragEl, e.clientY < rect.top + rect.height / 2 ? target : target.nextSibling);
+		});
+		ul.addEventListener('dragend', function () {
+			if (dragEl) dragEl.classList.remove('is-sleep');
+			dragEl = null;
+			rebind();
+		});
 		rebind();
 		order = read();
+
+		var presetSel = mb.querySelector('[data-tvpreset]');
+		if (presetSel) presetSel.onchange = function () {
+			layout = tvDefaults(presetSel.value);
+			saveLayout();
+			applyLayout();
+			openLayout();
+			loadState();
+			toast('Voorinstelling gekozen');
+		};
 
 		var testBox = mb.querySelector('[data-ltest]');
 		if (testBox) testBox.onchange = function () {
@@ -1116,13 +1326,32 @@
 			ul.querySelectorAll('[data-lid]').forEach(function (li) {
 				if (!li.querySelector('[data-lshow]').checked) hiddenNow.push(li.getAttribute('data-lid'));
 			});
-			layout = {
-				order: ids,
-				hidden: hiddenNow,
-				compact: layout.compact,
-				next: Math.max(1, Math.min(50, Number(mb.querySelector('[data-lnext]').value) || 5)),
-				recent: Math.max(1, Math.min(50, Number(mb.querySelector('[data-lrecent]').value) || 4))
-			};
+			if (isFull) {
+				var preset = presetSel ? presetSel.value : 'standard';
+				var base = tvDefaults(preset);
+				hiddenNow = hiddenNow.filter(function (id) { return id !== 'music'; });
+				layout = {
+					order: ids,
+					hidden: hiddenNow,
+					compact: false,
+					next: Math.max(1, Math.min(50, Number(mb.querySelector('[data-lnext]').value) || 5)),
+					recent: Math.max(1, Math.min(50, Number(mb.querySelector('[data-lrecent]').value) || 3)),
+					preset: preset,
+					cover: mb.querySelector('[data-tvcover]').value,
+					font: mb.querySelector('[data-tvfont]').value,
+					header: mb.querySelector('[data-tvheader]').checked,
+					nextAuto: mb.querySelector('[data-tvnextauto]').checked,
+					customOrder: ids.join(',') !== base.order.join(',')
+				};
+			} else {
+				layout = {
+					order: ids,
+					hidden: hiddenNow,
+					compact: layout.compact,
+					next: Math.max(1, Math.min(50, Number(mb.querySelector('[data-lnext]').value) || 5)),
+					recent: Math.max(1, Math.min(50, Number(mb.querySelector('[data-lrecent]').value) || 4))
+				};
+			}
 			saveLayout();
 			applyLayout();
 			loaded.planning = false; loaded.ranking = false; loaded.insights = false; loaded.timeline = false;
@@ -1131,7 +1360,7 @@
 			toast('Indeling opgeslagen');
 		};
 		mb.querySelector('[data-lrestore]').onclick = function () {
-			layout = JSON.parse(JSON.stringify(DEFAULTS));
+			layout = isFull ? tvDefaults('standard') : JSON.parse(JSON.stringify(DEFAULTS));
 			saveLayout();
 			applyLayout();
 			closeModal();
@@ -1147,15 +1376,18 @@
 			try {
 				var obj = JSON.parse(mb.querySelector('[data-ljson]').value);
 				if (!obj || !Array.isArray(obj.order)) throw new Error('ongeldig');
-				layout = JSON.parse(JSON.stringify(DEFAULTS));
-				obj.order.forEach(function (id) { if (layout.order.indexOf(id) >= 0 && layout.order.indexOf(id) !== layout.order.indexOf(id)) {} });
-				var known = obj.order.filter(function (id) { return CARD_IDS.indexOf(id) >= 0; });
-				CARD_IDS.forEach(function (id) { if (known.indexOf(id) < 0) known.push(id); });
-				layout.order = known;
-				layout.hidden = Array.isArray(obj.hidden) ? obj.hidden : [];
-				layout.compact = !!obj.compact;
-				layout.next = Math.max(1, Math.min(50, Number(obj.next) || DEFAULTS.next));
-				layout.recent = Math.max(1, Math.min(50, Number(obj.recent) || DEFAULTS.recent));
+				if (isFull) {
+					layout = validateFullscreen(obj);
+				} else {
+					layout = JSON.parse(JSON.stringify(DEFAULTS));
+					var known = obj.order.filter(function (id) { return CARD_IDS.indexOf(id) >= 0; });
+					CARD_IDS.forEach(function (id) { if (known.indexOf(id) < 0) known.push(id); });
+					layout.order = known;
+					layout.hidden = Array.isArray(obj.hidden) ? obj.hidden : [];
+					layout.compact = !!obj.compact;
+					layout.next = Math.max(1, Math.min(50, Number(obj.next) || DEFAULTS.next));
+					layout.recent = Math.max(1, Math.min(50, Number(obj.recent) || DEFAULTS.recent));
+				}
 				saveLayout();
 				applyLayout();
 				closeModal();
@@ -1187,16 +1419,29 @@
 		toast(spoiler ? 'Spoiler-vrij aan' : 'Spoiler-vrij uit');
 	}
 
+	function reloadActiveLayout() {
+		layout = loadLayout();
+		applyLayout();
+		if (state) renderAll();
+		loadState();
+	}
 	function toggleTv() {
 		var on = root.classList.toggle('tv-mode');
 		try {
 			if (on && root.requestFullscreen) root.requestFullscreen();
 			if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
 		} catch (e) {}
+		reloadActiveLayout();
 		toast(on ? 'Volledig scherm' : 'Volledig scherm uit');
 	}
 	document.addEventListener('fullscreenchange', function () {
-		if (!document.fullscreenElement && root.classList.contains('tv-mode')) root.classList.remove('tv-mode');
+		if (!document.fullscreenElement && root.classList.contains('tv-mode')) {
+			root.classList.remove('tv-mode');
+			reloadActiveLayout();
+		}
+	});
+	window.addEventListener('resize', function () {
+		if (isTv()) window.requestAnimationFrame(fitTracks);
 	});
 
 	function festive() {
@@ -1240,6 +1485,7 @@
 		lazyIds.forEach(function (id) { if (visible(id) && !loaded[id]) lazyMap[id](); });
 		tickClock();
 		festive();
+		if (isTv()) window.requestAnimationFrame(fitTracks);
 	}
 
 	var lazyMap = { planning: renderPlanning, ranking: renderRanking, insights: renderInsights };
@@ -1265,7 +1511,7 @@
 	}
 
 	function loadState() {
-		var url = 'state?next=' + layout.next + '&recent=' + layout.recent;
+		var url = 'state?next=' + (layout.nextAuto ? 50 : layout.next) + '&recent=' + layout.recent;
 		return api(url).then(function (s) {
 			state = s;
 			stateAt = Date.now();

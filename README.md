@@ -1,6 +1,6 @@
 # Top 2000 Control Center voor WordPress
 
-Een WordPress-plugin die het NPO Radio 2 Top 2000-dashboard van de Home Assistant-versie (1.9.5) naar WordPress brengt: hetzelfde Control Center met dezelfde kaarten, dezelfde weergaveopties, stemlijsten, favorietenlijsten, ranglijstzoeker, dagplanning, live tijdlijn en testmodus.
+Een WordPress-plugin die het NPO Radio 2 Top 2000-dashboard van de Home Assistant-versie (1.9.7) naar WordPress brengt: hetzelfde Control Center met dezelfde kaarten, dezelfde weergaveopties, stemlijsten, favorietenlijsten, ranglijstzoeker, dagplanning, live tijdlijn en testmodus.
 
 > **Met dank aan Quevinsta.** De Home Assistant-versie waarop deze plugin is gebaseerd is gemaakt door Quevinsta: [Quevinsta/home-assistant-top2000](https://github.com/Quevinsta/home-assistant-top2000). Zonder dat project was deze WordPress-port er niet geweest.
 
@@ -57,8 +57,8 @@ De plugin levert dertien kaarten. Elke kaart kan op de beheerpagina en per appar
 - **Tickerbalk**: aan of uit in de instellingen (standaard aan). Scrolt tijdens de uitzending het huidige nummer en de volgende vijf noteringen, en schuift automatisch door wanneer het volgende nummer begint.
 - **Spoiler-vrij**: verbergt noteringen en posities tot ze gedraaid zijn. De stand staat per gebruiker in `localStorage`.
 - **Compact**: dichtere kaarten voor kleinere schermen.
-- **Volledig scherm**: het dashboard vult het browservenster.
-- **Indeling per apparaat bewerken**: kaarten verbergen en de volgorde wijzigen met pijltjes, apart voor desktop, tablet en mobiel. Opgeslagen in `localStorage`.
+- **Volledig scherm**: het dashboard vult het browservenster en heeft een eigen indeling met vier voorinstellingen (Standaard, Lange speellijst, Albumhoes centraal, Compact overzicht), instelbare hoes- en tekstgrootte, optionele bovenbalk en automatisch passende volgende nummers.
+- **Indeling per apparaat bewerken**: kaarten verbergen en de volgorde wijzigen door te slepen of met pijltjes, apart voor desktop, mobiel en volledig scherm. Opgeslagen in `localStorage`.
 - **Exporteren en importeren**: de gekozen indeling als JSON tekst uitwisselen tussen apparaten.
 - **Onthouden van je positie**: de gekozen weergave blijft bewaard na herladen.
 - Donker Control Center-thema met een eigen accentkleur en respect voor `prefers-reduced-motion`.
@@ -174,7 +174,7 @@ De NPO-stream en programma-API leveren ruwe titel- en artiestnamen. De engine no
 
 ### Dagplanning en tijdlijn
 
-De dagplanning verdeelt de 2000 noteringen over het uitzendvenster met de verwachte gemiddelde speelduur per nummer en toont per dag de tijdvakken. De tijdlijn is een log van waargenomen nummers met `observed_at`-tijdstempel; de cron vult die aan tijdens de livefase. Voor het begin van de uitzending is de tijdlijn leeg en tonen de kaarten een uitleg in plaats van een foutmelding.
+De dagplanning gebruikt de officiele NPO-uitzendplanning: alle 2000 noteringen in 168 uurblokken van 25 december 00:00 tot 1 januari 00:00. De blokken staan als ranggrenzen in de plugin; elk nummer krijgt het uurblok als uitzendtijd. Zonder officieel schema valt de plugin terug op een schatting op basis van de gemiddelde speelduur. De tijdlijn is een log van waargenomen nummers met `observed_at`-tijdstempel; de cron vult die aan tijdens de livefase. Voor het begin van de uitzending is de tijdlijn leeg en tonen de kaarten een uitleg in plaats van een foutmelding.
 
 ## Database, opties en cron
 
@@ -244,7 +244,7 @@ De plugin slaat geen bezoekersgegevens op en gebruikt geen analytics. Stemlijste
 
 ## Credits en herkomst
 
-- **Home Assistant-versie (oorspronkelijk project):** *Top 2000* door **Quevinsta**, <https://github.com/Quevinsta/home-assistant-top2000>. MIT-licentie, copyright (c) 2026 Quevinsta. Deze plugin volgt de kaarten en functionaliteit van die versie 1.9.5.
+- **Home Assistant-versie (oorspronkelijk project):** *Top 2000* door **Quevinsta**, <https://github.com/Quevinsta/home-assistant-top2000>. MIT-licentie, copyright (c) 2026 Quevinsta. Deze plugin volgt de kaarten en functionaliteit van die versie 1.9.7.
 - **WordPress-port:** **CyberJan**, <https://git.cyb3rjan.com/CyberJan/npo-top2000>.
 
 De WordPress-plugin valt onder GPL-2.0-or-later; de MIT-licentie van het oorspronkelijke project staat in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).

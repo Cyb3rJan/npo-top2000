@@ -583,6 +583,245 @@ class NPO_Top2000_Engine {
 	 * Planning en schattingen
 	 * --------------------------------------------------------------- */
 
+
+	/**
+	 * Officiele uurblokken uit de NPO-uitzendplanning. Eerste rang per uur,
+	 * 25 t/m 31 december (168 blokken). Alleen ranggrenzen, geen PDF-inhoud.
+	 *
+	 * @return array<int, array<int, int>>
+	 */
+	public static function official_starts(): array {
+		return array(
+			2026 => array(
+				2000,
+				1988,
+				1972,
+				1957,
+				1943,
+				1929,
+				1913,
+				1900,
+				1888,
+				1876,
+				1864,
+				1851,
+				1838,
+				1825,
+				1813,
+				1802,
+				1790,
+				1777,
+				1765,
+				1753,
+				1739,
+				1724,
+				1710,
+				1698,
+				1684,
+				1671,
+				1656,
+				1642,
+				1627,
+				1615,
+				1605,
+				1594,
+				1582,
+				1572,
+				1560,
+				1548,
+				1536,
+				1525,
+				1515,
+				1502,
+				1489,
+				1476,
+				1464,
+				1451,
+				1439,
+				1427,
+				1415,
+				1402,
+				1390,
+				1376,
+				1362,
+				1348,
+				1334,
+				1321,
+				1307,
+				1294,
+				1283,
+				1271,
+				1259,
+				1247,
+				1234,
+				1222,
+				1212,
+				1200,
+				1188,
+				1177,
+				1165,
+				1152,
+				1140,
+				1127,
+				1115,
+				1105,
+				1093,
+				1079,
+				1066,
+				1053,
+				1040,
+				1026,
+				1012,
+				1000,
+				989,
+				977,
+				966,
+				955,
+				947,
+				934,
+				921,
+				910,
+				900,
+				889,
+				877,
+				867,
+				854,
+				841,
+				829,
+				814,
+				802,
+				788,
+				774,
+				766,
+				752,
+				739,
+				725,
+				712,
+				700,
+				691,
+				680,
+				670,
+				661,
+				648,
+				636,
+				625,
+				614,
+				601,
+				588,
+				575,
+				563,
+				551,
+				539,
+				526,
+				514,
+				501,
+				489,
+				479,
+				467,
+				454,
+				443,
+				433,
+				421,
+				410,
+				400,
+				390,
+				381,
+				369,
+				358,
+				349,
+				336,
+				325,
+				313,
+				302,
+				290,
+				278,
+				267,
+				254,
+				242,
+				230,
+				217,
+				207,
+				194,
+				182,
+				173,
+				163,
+				153,
+				142,
+				132,
+				120,
+				110,
+				100,
+				90,
+				81,
+				71,
+				59,
+				50,
+				41,
+				32,
+				24,
+				16,
+				9,
+			),
+		);
+	}
+
+	/**
+	 * Rang -> start- en eindtijd van het officiele uurblok.
+	 *
+	 * @return array<int, array{0: string, 1: string}>
+	 */
+	public static function official_hours( int $edition ): array {
+		static $cache = array();
+		if ( isset( $cache[ $edition ] ) ) {
+			return $cache[ $edition ];
+		}
+		$starts = self::official_starts();
+		if ( empty( $starts[ $edition ] ) || count( $starts[ $edition ] ) !== 168 ) {
+			return $cache[ $edition ] = array();
+		}
+		$cursor = self::start( $edition );
+		$lijst  = $starts[ $edition ];
+		$uit    = array();
+		foreach ( $lijst as $i => $rank ) {
+			$next = isset( $lijst[ $i + 1 ] ) ? (int) $lijst[ $i + 1 ] : 0;
+			$eind = $cursor->modify( '+1 hour' );
+			for ( $p = (int) $rank; $p > $next; $p-- ) {
+				$uit[ $p ] = array( $cursor->format( DATE_ATOM ), $eind->format( DATE_ATOM ) );
+			}
+			$cursor = $eind;
+		}
+
+		return $cache[ $edition ] = $uit;
+	}
+
+	/**
+	 * Tijdvelden voor een notering: officieel uurblok of schatting als terugval.
+	 *
+	 * @param array{0: DateTimeImmutable, 1: ?int} $anchor
+	 * @return array<string, mixed>
+	 */
+	public static function airtime_fields( ?int $position, array $anchor ): array {
+		if ( $position && $position >= 1 && $position <= 2000 ) {
+			$uren = self::official_hours( self::year() );
+			if ( isset( $uren[ $position ] ) ) {
+				return array(
+					'broadcast_start' => $uren[ $position ][0],
+					'broadcast_end'   => $uren[ $position ][1],
+					'airtime_source'  => 'official',
+					'estimated_time'  => null,
+				);
+			}
+		}
+		$geschat = self::estimated_playtime( $position, $anchor );
+
+		return array(
+			'broadcast_start' => null,
+			'broadcast_end'   => null,
+			'airtime_source'  => $geschat ? 'estimated' : null,
+			'estimated_time'  => $geschat,
+		);
+	}
+
 	/**
 	 * @return array{0: DateTimeImmutable, 1: ?int}
 	 */
@@ -651,14 +890,15 @@ class NPO_Top2000_Engine {
 		$day    = max( 0, min( count( $dagen ) - 1, $day ) );
 		$offset = max( 0, min( 2000, $offset ) );
 
-		$edition  = self::year();
-		$official = count( self::row_map( $edition ) ) === 2000;
+		$edition      = self::year();
+		$official     = count( self::row_map( $edition ) ) === 2000;
+		$has_schedule = ! empty( self::official_hours( $edition ) );
 
 		if ( ! $official ) {
 			$status = 'waiting';
 		} elseif ( $nu >= $end ) {
 			$status = 'finished';
-		} elseif ( ! is_int( $anchor[1] ) || $anchor[1] < 1 || $anchor[1] > 2000 ) {
+		} elseif ( ! $has_schedule && ( ! is_int( $anchor[1] ) || $anchor[1] < 1 || $anchor[1] > 2000 ) ) {
 			$status = 'unavailable';
 		} else {
 			$status = 'ready';
@@ -668,13 +908,27 @@ class NPO_Top2000_Engine {
 		if ( 'ready' === $status ) {
 			$map = self::row_map( $edition );
 			foreach ( array_reverse( $map ) as $rij ) {
-				$tijd = self::estimated_playtime( (int) $rij['position'], $anchor );
+				$positie = (int) $rij['position'];
+				$air     = self::airtime_fields( $positie, $anchor );
+				if ( $has_schedule && $nu >= $start && $nu < $end ) {
+					if ( is_int( $anchor[1] ) && $anchor[1] >= 1 && $anchor[1] <= 2000 ) {
+						if ( $positie >= $anchor[1] ) {
+							continue;
+						}
+					} elseif ( ! empty( $air['broadcast_end'] ) && new DateTimeImmutable( $air['broadcast_end'] ) <= $nu ) {
+						continue;
+					}
+				}
+				$tijd = ! empty( $air['broadcast_start'] ) ? $air['broadcast_start'] : $air['estimated_time'];
 				if ( $tijd && substr( $tijd, 0, 10 ) === $dagen[ $day ] ) {
 					$rijen[] = array(
-						'position'       => (int) $rij['position'],
-						'artist'         => $rij['artist'],
-						'title'          => $rij['title'],
-						'estimated_time' => $tijd,
+						'position'         => $positie,
+						'artist'           => $rij['artist'],
+						'title'            => $rij['title'],
+						'estimated_time'   => $air['estimated_time'],
+						'broadcast_start'  => $air['broadcast_start'],
+						'broadcast_end'    => $air['broadcast_end'],
+						'airtime_source'   => $air['airtime_source'],
 					);
 				}
 			}
@@ -686,14 +940,15 @@ class NPO_Top2000_Engine {
 		}
 
 		return array(
-			'year'      => $edition,
-			'days'      => $dagen,
-			'day'       => $day,
-			'status'    => $status,
-			'total'     => count( $rijen ),
-			'offset'    => $offset,
-			'page_size' => 50,
-			'tracks'    => array_slice( $rijen, $offset, 50 ),
+			'year'           => $edition,
+			'days'           => $dagen,
+			'day'            => $day,
+			'status'         => $status,
+			'schedule_source' => $has_schedule ? 'official' : 'estimated',
+			'total'          => count( $rijen ),
+			'offset'         => $offset,
+			'page_size'      => 50,
+			'tracks'         => array_slice( $rijen, $offset, 50 ),
 		);
 	}
 
@@ -725,11 +980,10 @@ class NPO_Top2000_Engine {
 		$uit    = array();
 		foreach ( array_slice( $treffers, $offset, 50 ) as $rij ) {
 			$uit[] = array(
-				'position'       => (int) $rij['position'],
-				'artist'         => $rij['artist'],
-				'title'          => $rij['title'],
-				'estimated_time' => self::estimated_playtime( (int) $rij['position'], $anchor ),
-			) + self::history_for( $edition, $rij['artist'], $rij['title'] );
+				'position' => (int) $rij['position'],
+				'artist'   => $rij['artist'],
+				'title'    => $rij['title'],
+			) + self::airtime_fields( (int) $rij['position'], $anchor ) + self::history_for( $edition, $rij['artist'], $rij['title'] );
 		}
 
 		return array(
@@ -753,13 +1007,12 @@ class NPO_Top2000_Engine {
 		$anchor = self::anchor();
 
 		return array(
-			'year'           => $edition,
-			'position'       => (int) $rij['position'],
-			'artist'         => $rij['artist'],
-			'title'          => $rij['title'],
-			'release_year'   => (int) $rij['release_year'],
-			'estimated_time' => self::estimated_playtime( (int) $rij['position'], $anchor ),
-		) + self::history_for( $edition, $rij['artist'], $rij['title'] );
+			'year'         => $edition,
+			'position'     => (int) $rij['position'],
+			'artist'       => $rij['artist'],
+			'title'        => $rij['title'],
+			'release_year' => (int) $rij['release_year'],
+		) + self::airtime_fields( (int) $rij['position'], $anchor ) + self::history_for( $edition, $rij['artist'], $rij['title'] );
 	}
 
 	/* ------------------------------------------------------------------
@@ -1234,10 +1487,14 @@ class NPO_Top2000_Engine {
 				}
 
 				$entries[] = $display + array(
-					'position'       => $positie,
-					'ambiguous'      => count( $matches ) > 1,
-					'estimated_time' => $positie ? self::estimated_playtime( $positie, $anchor ) : null,
-				);
+					'position'  => $positie,
+					'ambiguous' => count( $matches ) > 1,
+				) + ( $positie ? self::airtime_fields( $positie, $anchor ) : array(
+					'broadcast_start' => null,
+					'broadcast_end'   => null,
+					'airtime_source'  => null,
+					'estimated_time'  => null,
+				) );
 			}
 
 			$uit[] = array(
